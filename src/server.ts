@@ -1,45 +1,46 @@
 import express, { type Request, type Response } from "express";
 import { type Task } from "./types.js";
+import { createTask, getUser, getTask, updateTask, deleteTask } from "./db.js";
 
 const app = express();
 app.use(express.json());
 
+const USER = '54591e5f-2ec3-4bb6-bd66-b9eeebb2281a';
 
-const tasks: Map<string, Task> = new Map();
-
-app.post("/tasks", (req: Request, res: Response) => {
-    const id = crypto.randomUUID();
+app.post("/tasks", async (req: Request, res: Response) => {
     const { name } = req.body;
-    const task: Task = { id, name, completed: false };
+    if (name == undefined || name == '') {
+        return res.status(400).json({
+            "message": "task shouldn't be empty"
+        })
+    }
+    const task = await createTask(name, USER);
 
-    tasks.set(id, task);
-
-    res.status(200).json({
-        message: "Task created",
-        task
-    });
+    res.status(200).json(task);
 });
 
-app.get("/tasks/:id", (req: Request, res: Response) => {
-    const id = req.params.id;
+app.get("/tasks/:id", async (req: Request, res: Response) => {
+    const {id} = req.params;
 
     if (id == undefined) {
-        return res.status(4004).json({
+        return res.status(404).json({
             "message": "id shouldn't be empty"
         })
     }
 
-    if (!tasks.has(id)) {
+    const task = await getTask(id);
+
+    if (task == undefined) {
         return res.status(404).json({ message: "Task not found" });
     }
 
-    res.json(tasks.get(id));
+    res.json(task);
 });
 
-app.put("/tasks/:id",(req,res)=>{
+app.put("/tasks/:id", async (req,res)=>{
     const id = req.params.id;
     const {completed} = req.body;
-    if(id == undefined || id == ''){
+    if(id == ''){
         res.status(400).json({
             message:"Id name is requird"
         })
@@ -51,27 +52,33 @@ app.put("/tasks/:id",(req,res)=>{
         })
         return
     }
-    if (!tasks.has(id)) {
+    const updatedTask = await updateTask(id, {completed});
+    if (updatedTask == undefined) {
         return res.status(404).json({
             message:"Id not found"
         })           
     }
-    tasks.get(id)!.completed=completed;
-    res.status(200).json(tasks.get(id));
+    res.status(200).json(updatedTask);
 })
 
-app.delete("/tasks/:id",(req,res)=>{
+app.delete("/tasks/:id",async (req,res)=>{
     const id = req.params.id;
     if(id == undefined || id == ''){
         return res.status(400).json({
             message:"Id name is requird"
         })
     }
-    tasks.delete(id);
+    await deleteTask(id);
     return res.json({
         message: "Task deleted successfully",
     });
 })
+
+app.get("/users/:id", async (req, res) => {
+   const id = req.params.id;
+   const user = await getUser(id);
+   res.json(user);
+});
 
 app.listen(3000, () => {
     console.log("Server running on port 3000");
